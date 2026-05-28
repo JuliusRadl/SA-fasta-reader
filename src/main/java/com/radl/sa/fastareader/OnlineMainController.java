@@ -37,7 +37,8 @@ import com.radl.sa.server.ClientProtocol;
 import com.radl.sa.server.ConnectionResourcesHandler;
 import com.radl.sa.server.FileSender;
 import com.radl.sa.services.BlastService;
-import com.radl.sa.services.ByteSequenceReader;
+import com.radl.sa.services.ByteReceiver;
+import com.radl.sa.services.ByteSender;
 import com.radl.sa.services.FastaParseConsumer;
 import com.radl.sa.services.PropertiesLoader;
 
@@ -70,11 +71,6 @@ public class OnlineMainController {
 	private OnlineView fv;
 
 	private ClientProtocol cp;
-
-	// TODO .env reference with hostnames and port etc
-
-	private String fastaHost = "localhost";
-	private int fastaPort = 12345;
 
 	private Properties props;
 
@@ -123,7 +119,7 @@ public class OnlineMainController {
 
 		try {
 			switch (command) {
-			
+
 			// simple commands are handled right here
 			// resources are also created on case by case basis, in case
 			// followup functions need to use and thus create resources in their
@@ -137,13 +133,17 @@ public class OnlineMainController {
 					System.out.println(crh.getDis().readUTF());
 				}
 			}
-			
+
+			case ServerProtocol.BLAST_COMMAND: {
+				pressedBlastButton();
+			}
+
 			// more complex commands require individual functions
 			// TODO parse filepath instead of calling button function
 			case ServerProtocol.PARSE_COMMAND : {
 				pressedParseButton();
 			}
-			
+
 			} // end of switch cases
 		} catch (IOException e) {
 			String msg = "Fehler beim Empfangen der Antwort.";
@@ -162,32 +162,32 @@ public class OnlineMainController {
 	}
 
 	public void startParseWorker(File f) {
-		
+
 		fv.setButtonsEnabled(false);
 		fv.displayProgress(true, "Server is parsing...");
-		
+
 		SwingWorker<String, Integer> sw = new SwingWorker<String, Integer>() {
-			
+
 			public String doInBackground() {
-				
+
 				// create connection resources in thread, since the thread knows
 				// how long it needs them
 				try (ConnectionResourcesHandler crh = new ConnectionResourcesHandler(props)) {
 
 					// send command
 					crh.getDos().writeUTF(ServerProtocol.PARSE_COMMAND);
-					
+
 					// send file to server
 					FileSender fs = new FileSender(f, crh.getDos());
 					fs.send();
-					
+
 					// receive sequence objects with consumer
-					ByteSequenceReader bsr = new ByteSequenceReader(crh.getDis());
+					ByteReceiver bsr = new ByteReceiver(crh.getDis());
 					FastaParseConsumer fpc = new FastaParseConsumer(bsr, fm.getSeqList());
 					fpc.run();
-					
+
 					return "Server is done parsing.";
-				// catch resource exceptions here
+					// catch resource exceptions here
 				} catch (UnknownHostException e) {
 					String msg = "Unknown Host.";
 					System.err.println(msg);
@@ -200,9 +200,9 @@ public class OnlineMainController {
 					return msg;
 				}
 			}
-			
+
 			public void done() {
-				
+
 				fv.updateSeqList(fm.getSeqList());
 				fv.setButtonsEnabled(true);
 				try {
@@ -292,21 +292,21 @@ public class OnlineMainController {
 		// Angehängte Environmental Variables anzeigen
 
 		// Windows only Lösung mit Process Builder
-//			ProcessBuilder pb = new ProcessBuilder(
-//					"rundll32",
-//					"url.dll,FileProtocolHandler",
-//					"http://www.ncbi.nlm.nih.gov/Genbank/");
-//			Map<String, String> env = pb.environment();
-//			env.forEach( (String key, String value) -> System.out.println(key + " = " + value));
-//			try {
-//				Process p = pb.start();
-//				// kann Prozess beenden, aber der Default Browser wird sich 
-//				// dadurch nicht schließen. Lösung mit WebView und JavaFx möglich
-//				p.destroy();
-//			} catch (IOException e) {
-//				// TODO Auto-generated catch block
-//				e.printStackTrace();
-//			}
+		//			ProcessBuilder pb = new ProcessBuilder(
+		//					"rundll32",
+		//					"url.dll,FileProtocolHandler",
+		//					"http://www.ncbi.nlm.nih.gov/Genbank/");
+		//			Map<String, String> env = pb.environment();
+		//			env.forEach( (String key, String value) -> System.out.println(key + " = " + value));
+		//			try {
+		//				Process p = pb.start();
+		//				// kann Prozess beenden, aber der Default Browser wird sich 
+		//				// dadurch nicht schließen. Lösung mit WebView und JavaFx möglich
+		//				p.destroy();
+		//			} catch (IOException e) {
+		//				// TODO Auto-generated catch block
+		//				e.printStackTrace();
+		//			}
 	}
 
 	// Berechnungen, die vom FastaView gefordert wurden,
@@ -314,28 +314,39 @@ public class OnlineMainController {
 	// den BlastTableController
 	public void pressedBlastButton() {
 
-		// get file
+		// get local file handle from view
 		File f = fv.openFileDialogue();
-
-		// null check file
-		if (f == null) {
+		if (f == null)
 			return;
-		}
+		startBlastWorker(f);
+	}
+
+	public void startBlastWorker(File f) {
 
 		// Swingworker
 		fv.setButtonsEnabled(false);
-		fv.displayProgress(true, "Blasting...");
+		fv.displayProgress(true, "Server is blasting...");
 
 		SwingWorker<String, Integer> sw = new SwingWorker<String, Integer>() {
 
 			public String doInBackground() {
 
-				try {
-					ArrayList<String[]> ls = BlastService.service(f);
+				try (ConnectionResourcesHandler crh = new ConnectionResourcesHandler(props)) {
+					
+					// send command
+					crh.getDos().writeUTF(ServerProtocol.BLAST_COMMAND);
+					
+					// send file
+					FileSender fs = new FileSender(f, crh.getDos());
+					fs.send();
+					
+					// receive Answer
+					ByteReceiver br = new ByteReceiver(crh.getDis());
+					ArrayList<String[]> al = (ArrayList<String[]>) br.receive();
 
 					// Blast-Tabelle erzeugen und Daten übergeben
 					BlastTableView btv = BlastTableView.getInstance();
-					btv.setBlastTable(ls);
+					btv.setBlastTable(al);
 					btv.setVisible(true);
 
 					// neuen Controller
@@ -344,12 +355,12 @@ public class OnlineMainController {
 
 					return "Fertig";
 				} catch (IOException e) {
-					String msg = "Fehler beim Erzeugen des Temp-Ordners";
+					String msg = "Fehler bei der Kommunikation mit dem Server.";
 					System.err.println(msg);
 					e.printStackTrace();
 					return msg;
-				} catch (InterruptedException e) {
-					String msg = "Prozess wurde unterbrochen";
+				} catch (ClassNotFoundException e) {
+					String msg = "Klasse des empfangenen Objekts unbekannt.";
 					System.err.println(msg);
 					e.printStackTrace();
 					return msg;

@@ -13,8 +13,6 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 
-import com.radl.sa.services.ByteSequenceReader;
-import com.radl.sa.services.ByteSequenceWriter;
 import com.radl.sa.services.FastaParseConsumer;
 import com.radl.sa.services.FastaParseProducer;
 
@@ -49,6 +47,10 @@ public class FastaServerThread implements Runnable {
 		} catch (EOFException e) {
 			String msg = ("Connection was closed.");
 			System.err.println(msg);
+		} catch (InterruptedException e) {
+			String msg = ("A service was interrupted.");
+			System.err.println(msg);
+			e.printStackTrace();
 		} catch (IOException e) {
 			String msg = ("IO error in server thread.");
 			System.err.println(msg);

@@ -6,7 +6,7 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
 
-import com.radl.sa.interfaces.SequenceWritable;
+import com.radl.sa.interfaces.Sendable;
 
 public class FastaParseProducer implements Runnable {
 
@@ -17,11 +17,11 @@ public class FastaParseProducer implements Runnable {
 	private BufferedReader br;
 	
 	// strategy pattern: exchangable method for writing sequence objects to different stream types
-	private SequenceWritable sw;
+	private Sendable sw;
 	
 	private String filename;
 	
-	public FastaParseProducer(BufferedReader br, SequenceWritable sw, String filename) {
+	public FastaParseProducer(BufferedReader br, Sendable sw, String filename) {
 		this.br = br;
 		this.sw = sw;
 		this.filename = filename;
@@ -78,7 +78,7 @@ public class FastaParseProducer implements Runnable {
 									seq.getHeader().substring(0, 20) + "...");
 					
 					// strategy pattern
-					sw.write(seq);
+					sw.send(seq);
 					
 					// TODO entfernen
 					Thread.sleep(10);

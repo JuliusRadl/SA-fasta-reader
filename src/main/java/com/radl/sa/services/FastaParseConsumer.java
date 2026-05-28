@@ -5,15 +5,15 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.util.ArrayList;
 
-import com.radl.sa.interfaces.SequenceReadable;
+import com.radl.sa.interfaces.Receivable;
 
 public class FastaParseConsumer implements Runnable {
 
-	private SequenceReadable sr;
+	private Receivable r;
 	private ArrayList<Sequence> seqList;
 
-	public FastaParseConsumer(SequenceReadable sr, ArrayList<Sequence> seqList) {
-		this.sr = sr;
+	public FastaParseConsumer(Receivable r, ArrayList<Sequence> seqList) {
+		this.r = r;
 		this.seqList = seqList;
 	}
 
@@ -21,7 +21,7 @@ public class FastaParseConsumer implements Runnable {
 
 		try {
 			while(true) {
-				Sequence seq = sr.read();
+				Sequence seq = (Sequence) r.receive();
 				System.out.println("Lese Sequenz " + seq.getHeader().substring(0, 20) + "...");
 				seqList.add(seq);
 				Thread.sleep(10);

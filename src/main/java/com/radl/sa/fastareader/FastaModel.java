@@ -20,8 +20,8 @@ import com.radl.sa.interfaces.FastaModellable;
 import com.radl.sa.services.BackupParseProducer;
 import com.radl.sa.services.FastaParseConsumer;
 import com.radl.sa.services.FastaParseProducer;
-import com.radl.sa.services.ObjectSequenceReader;
-import com.radl.sa.services.ObjectSequenceWriter;
+import com.radl.sa.services.ObjectReceiver;
+import com.radl.sa.services.ObjectSender;
 import com.radl.sa.services.Sequence;
 
 public class FastaModel implements FastaModellable {
@@ -54,14 +54,14 @@ public class FastaModel implements FastaModellable {
 		// nicht == verwenden, das testet, ob es dasselbe Objekt ist
 		if (extension.equals("fasta")) {
 			// producer with strategy pattern
-			ObjectSequenceWriter osw = new ObjectSequenceWriter(oos);	
+			ObjectSender osw = new ObjectSender(oos);	
 			producer = new FastaParseProducer(br, osw, f.getName());
 		} else {
 			producer = new BackupParseProducer(br, oos);
 		}
 		
 		// consumer with strategy pattern
-		ObjectSequenceReader osr = new ObjectSequenceReader(ois);
+		ObjectReceiver osr = new ObjectReceiver (ois);
 		Runnable consumer = new FastaParseConsumer(osr, seqList);
 	
 
